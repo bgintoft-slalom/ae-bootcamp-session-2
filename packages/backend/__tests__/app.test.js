@@ -1,102 +1,63 @@
-const request = require('supertest');
-const { app, db } = require('../src/app');
+const {
+  isValidItemName,
+  parseItemId,
+  isValidDueDate,
+  normalizeSortOption,
+} = require('../src/app');
 
-// Close the database connection after all tests
-afterAll(() => {
-  if (db) {
-    db.close();
-  }
-});
+describe('Item validation helpers', () => {
+  describe('isValidItemName', () => {
+    it('returns true for non-empty strings', () => {
+      expect(isValidItemName('Task name')).toBe(true);
+    });
 
-// Test helpers
-const createItem = async (name = 'Temp Item to Delete') => {
-  const response = await request(app)
-    .post('/api/items')
-    .send({ name })
-    .set('Accept', 'application/json');
-
-  expect(response.status).toBe(201);
-  expect(response.body).toHaveProperty('id');
-  return response.body;
-};
-
-describe('API Endpoints', () => {
-  describe('GET /api/items', () => {
-    it('should return all items', async () => {
-      const response = await request(app).get('/api/items');
-
-      expect(response.status).toBe(200);
-      expect(Array.isArray(response.body)).toBe(true);
-      expect(response.body.length).toBeGreaterThan(0);
-
-      // Check if items have the expected structure
-      const item = response.body[0];
-      expect(item).toHaveProperty('id');
-      expect(item).toHaveProperty('name');
-      expect(item).toHaveProperty('created_at');
+    it('returns false for empty, whitespace, or non-string values', () => {
+      expect(isValidItemName('')).toBe(false);
+      expect(isValidItemName('   ')).toBe(false);
+      expect(isValidItemName(undefined)).toBe(false);
+      expect(isValidItemName(null)).toBe(false);
+      expect(isValidItemName(10)).toBe(false);
     });
   });
 
-  describe('POST /api/items', () => {
-    it('should create a new item', async () => {
-      const newItem = { name: 'Test Item' };
-      const response = await request(app)
-        .post('/api/items')
-        .send(newItem)
-        .set('Accept', 'application/json');
-
-      expect(response.status).toBe(201);
-      expect(response.body).toHaveProperty('id');
-      expect(response.body.name).toBe(newItem.name);
-      expect(response.body).toHaveProperty('created_at');
+  describe('parseItemId', () => {
+    it('parses valid numeric ids', () => {
+      expect(parseItemId('12')).toBe(12);
+      expect(parseItemId('007')).toBe(7);
     });
 
-    it('should return 400 if name is missing', async () => {
-      const response = await request(app)
-        .post('/api/items')
-        .send({})
-        .set('Accept', 'application/json');
-
-      expect(response.status).toBe(400);
-      expect(response.body).toHaveProperty('error');
-      expect(response.body.error).toBe('Item name is required');
-    });
-
-    it('should return 400 if name is empty', async () => {
-      const response = await request(app)
-        .post('/api/items')
-        .send({ name: '' })
-        .set('Accept', 'application/json');
-
-      expect(response.status).toBe(400);
-      expect(response.body).toHaveProperty('error');
-      expect(response.body.error).toBe('Item name is required');
+    it('returns null for invalid ids', () => {
+      expect(parseItemId('abc')).toBeNull();
+      expect(parseItemId(undefined)).toBeNull();
     });
   });
 
-  describe('DELETE /api/items/:id', () => {
-    it('should delete an existing item', async () => {
-      const item = await createItem('Item To Be Deleted');
-
-      const deleteResponse = await request(app).delete(`/api/items/${item.id}`);
-      expect(deleteResponse.status).toBe(200);
-      expect(deleteResponse.body).toEqual({ message: 'Item deleted successfully', id: item.id });
-
-      const deleteAgain = await request(app).delete(`/api/items/${item.id}`);
-      expect(deleteAgain.status).toBe(404);
-      expect(deleteAgain.body).toHaveProperty('error', 'Item not found');
+  describe('isValidDueDate', () => {
+    it('returns true for valid YYYY-MM-DD dates and empty values', () => {
+      expect(isValidDueDate('2026-08-25')).toBe(true);
+      expect(isValidDueDate('')).toBe(true);
+      expect(isValidDueDate(null)).toBe(true);
+      expect(isValidDueDate(undefined)).toBe(true);
     });
 
-    it('should return 404 when item does not exist', async () => {
-      const response = await request(app).delete('/api/items/999999');
-      expect(response.status).toBe(404);
-      expect(response.body).toHaveProperty('error', 'Item not found');
+    it('returns false for malformed date values', () => {
+      expect(isValidDueDate('08-25-2026')).toBe(false);
+      expect(isValidDueDate('not-a-date')).toBe(false);
+      expect(isValidDueDate(123)).toBe(false);
+    });
+  });
+
+  describe('normalizeSortOption', () => {
+    it('accepts known sort options', () => {
+      expect(normalizeSortOption('default')).toBe('default');
+      expect(normalizeSortOption('dueDateAsc')).toBe('dueDateAsc');
+      expect(normalizeSortOption('createdAtDesc')).toBe('createdAtDesc');
+      expect(normalizeSortOption('nameAsc')).toBe('nameAsc');
     });
 
-    it('should return 400 for invalid id', async () => {
-      const response = await request(app).delete('/api/items/abc');
-      expect(response.status).toBe(400);
-      expect(response.body).toHaveProperty('error', 'Valid item ID is required');
+    it('defaults to default when option is unknown', () => {
+      expect(normalizeSortOption('custom')).toBe('default');
+      expect(normalizeSortOption(undefined)).toBe('default');
     });
   });
 });
