@@ -11,3 +11,4 @@ The project documentation will be built during the bootcamp sessions.
 - [Project Overview](../docs/project-overview.md) - Overview of the project
 - [Functional Requirements](../docs/functional-requirements.md) - Key functional requirements for task features
 - [UI Guidelines](../docs/ui-guidelines.md) - Core UI standards for TODO app design and implementation
+- [Testing Guidelines](../docs/testing-guidelines.md) - Testing strategy, standards, and framework conventions
