@@ -21,12 +21,28 @@ function isValidDueDate(dueDate) {
     return false;
   }
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+  if (!match) {
     return false;
   }
 
+  const [, yearStr, monthStr, dayStr] = match;
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+
   const parsedDate = new Date(`${dueDate}T00:00:00.000Z`);
-  return !Number.isNaN(parsedDate.getTime());
+  if (Number.isNaN(parsedDate.getTime())) {
+    return false;
+  }
+
+  // Date rolls over invalid calendar dates (e.g. 2026-02-31 -> 2026-03-03)
+  // instead of failing, so verify the components round-trip exactly.
+  return (
+    parsedDate.getUTCFullYear() === year &&
+    parsedDate.getUTCMonth() + 1 === month &&
+    parsedDate.getUTCDate() === day
+  );
 }
 
 function normalizeSortOption(sortOption) {

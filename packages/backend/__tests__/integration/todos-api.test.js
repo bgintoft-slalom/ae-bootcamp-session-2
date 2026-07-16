@@ -36,14 +36,43 @@ describe('Items API integration tests', () => {
       expect(item).toHaveProperty('updated_at');
     });
 
-    it('applies dueDateAsc sort option', async () => {
+    it('applies dueDateAsc sort option with full ordering and null due dates last', async () => {
+      await createItem('Sort No Date', null);
       await createItem('Sort B', '2026-10-20');
       await createItem('Sort A', '2026-09-01');
 
       const response = await request(app).get('/api/items?sort=dueDateAsc');
       expect(response.status).toBe(200);
-      const itemNames = response.body.map(item => item.name);
-      expect(itemNames.indexOf('Sort A')).toBeLessThan(itemNames.indexOf('Sort B'));
+
+      const sortedTestItems = response.body.filter(item =>
+        ['Sort No Date', 'Sort B', 'Sort A'].includes(item.name)
+      );
+
+      expect(sortedTestItems.map(item => item.name)).toEqual([
+        'Sort A',
+        'Sort B',
+        'Sort No Date',
+      ]);
+    });
+
+    it('applies nameAsc sort option in case-insensitive alphabetical order', async () => {
+      await createItem('zebra task');
+      await createItem('Apple task');
+
+      const response = await request(app).get('/api/items?sort=nameAsc');
+      expect(response.status).toBe(200);
+
+      const names = response.body.map(item => item.name);
+      const appleIndex = names.indexOf('Apple task');
+      const zebraIndex = names.indexOf('zebra task');
+      expect(appleIndex).toBeGreaterThanOrEqual(0);
+      expect(appleIndex).toBeLessThan(zebraIndex);
+    });
+
+    it('falls back to default sort for an unknown sort value', async () => {
+      const response = await request(app).get('/api/items?sort=not-a-real-option');
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
     });
   });
 
@@ -130,6 +159,90 @@ describe('Items API integration tests', () => {
 
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('error', 'At least one field is required to update an item');
+    });
+
+    it('returns 400 when due date is invalid', async () => {
+      const item = await createItem('Item With Bad Edit Date');
+
+      const response = await request(app)
+        .patch(`/api/items/${item.id}`)
+        .send({ dueDate: '2026-02-31' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toHaveProperty('error', 'Due date must be in YYYY-MM-DD format');
+    });
+
+    it('returns 400 when name is blank', async () => {
+      const item = await createItem('Item With Blank Edit');
+
+      const response = await request(app)
+        .patch(`/api/items/${item.id}`)
+        .send({ name: '   ' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toHaveProperty('error', 'Item name is required');
+    });
+
+    it('returns 400 when completed is not a boolean', async () => {
+      const item = await createItem('Item With Bad Completed Value');
+
+      const response = await request(app)
+        .patch(`/api/items/${item.id}`)
+        .send({ completed: 'yes' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toHaveProperty('error', 'Completed must be a boolean');
+    });
+
+    it('returns 400 for an invalid id', async () => {
+      const response = await request(app)
+        .patch('/api/items/not-a-number')
+        .send({ name: 'Anything' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toHaveProperty('error', 'Valid item ID is required');
+    });
+
+    it('returns 404 when the item does not exist', async () => {
+      const response = await request(app)
+        .patch('/api/items/999999')
+        .send({ name: 'Anything' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(404);
+      expect(response.body).toHaveProperty('error', 'Item not found');
+    });
+
+    it('clears the due date when an empty string is sent', async () => {
+      const item = await createItem('Item With Due Date To Clear', '2026-08-01');
+
+      const response = await request(app)
+        .patch(`/api/items/${item.id}`)
+        .send({ dueDate: '' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(200);
+      expect(response.body.due_date).toBeNull();
+    });
+
+    it('persists the update so a subsequent GET reflects the change (verifies backend state, not just the response)', async () => {
+      const item = await createItem('Item To Verify Persistence');
+
+      await request(app)
+        .patch(`/api/items/${item.id}`)
+        .send({ name: 'Persisted Name', completed: true })
+        .set('Accept', 'application/json');
+
+      const getResponse = await request(app).get('/api/items');
+      const persistedItem = getResponse.body.find(current => current.id === item.id);
+
+      expect(persistedItem).toBeDefined();
+      expect(persistedItem.name).toBe('Persisted Name');
+      expect(persistedItem.completed).toBe(true);
     });
   });
 

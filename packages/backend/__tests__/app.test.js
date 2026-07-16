@@ -45,6 +45,20 @@ describe('Item validation helpers', () => {
       expect(isValidDueDate('not-a-date')).toBe(false);
       expect(isValidDueDate(123)).toBe(false);
     });
+
+    it('returns false for impossible calendar dates that Date would silently roll over', () => {
+      expect(isValidDueDate('2026-02-31')).toBe(false);
+      expect(isValidDueDate('2026-13-01')).toBe(false);
+      expect(isValidDueDate('2026-04-31')).toBe(false);
+    });
+
+    it('returns true for a valid leap day', () => {
+      expect(isValidDueDate('2028-02-29')).toBe(true);
+    });
+
+    it('returns false for a non-leap-year Feb 29', () => {
+      expect(isValidDueDate('2026-02-29')).toBe(false);
+    });
   });
 
   describe('normalizeSortOption', () => {

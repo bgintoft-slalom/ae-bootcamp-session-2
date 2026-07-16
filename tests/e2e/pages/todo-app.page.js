@@ -4,6 +4,7 @@ class TodoAppPage {
     this.itemInput = page.getByPlaceholder('Enter task name');
     this.addButton = page.getByRole('button', { name: 'Add Task' });
     this.sortByField = page.getByLabel('Sort By');
+    this.errorAlert = page.getByRole('alert');
   }
 
   async goto() {
